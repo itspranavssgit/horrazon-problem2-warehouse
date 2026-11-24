@@ -1,0 +1,52 @@
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join  (cost=0.58..30.05 rows=5 width=8) (actual time=0.040..0.055 rows=5 loops=1)
+   Buffers: shared hit=8 read=6
+   ->  Index Scan using lead_source_legacy_id_key on lead l  (cost=0.29..8.38 rows=5 width=24) (actual time=0.001..0.002 rows=5 loops=1)
+         Index Cond: (source_legacy_id <= 5)
+         Buffers: shared hit=3
+   ->  Limit  (cost=0.29..4.32 rows=1 width=1) (actual time=0.010..0.010 rows=0 loops=5)
+         Buffers: shared hit=5 read=6
+         ->  Index Only Scan using orders_customer_time_idx on orders o  (cost=0.29..4.32 rows=1 width=1) (actual time=0.009..0.009 rows=0 loops=5)
+               Index Cond: ((customer_id = l.customer_id) AND (ordered_at >= l.created_at) AND (ordered_at < (l.created_at + '14 days'::interval)))
+               Filter: (status <> ALL ('{cancelled,returned}'::text[]))
+               Rows Removed by Filter: 0
+               Heap Fetches: 0
+               Buffers: shared hit=5 read=6
+ Planning:
+   Buffers: shared hit=403 read=2
+ Planning Time: 0.414 ms
+ Execution Time: 0.068 ms
+(17 rows)
+
+                                                                               QUERY PLAN                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join  (cost=4.74..723.51 rows=159 width=17) (actual time=0.039..0.442 rows=167 loops=1)
+   Buffers: shared hit=391 read=123
+   ->  Index Scan using orders_source_legacy_id_key on orders o  (cost=0.29..12.07 rows=159 width=25) (actual time=0.004..0.012 rows=167 loops=1)
+         Index Cond: (source_legacy_id <= 250)
+         Buffers: shared hit=4
+   ->  Memoize  (cost=4.45..4.49 rows=1 width=8) (actual time=0.002..0.002 rows=1 loops=167)
+         Cache Key: o.customer_id, o.ordered_at
+         Cache Mode: binary
+         Hits: 0  Misses: 167  Evictions: 0  Overflows: 0  Memory Usage: 20kB
+         Buffers: shared hit=387 read=123
+         ->  Subquery Scan on a  (cost=4.44..4.48 rows=1 width=8) (actual time=0.002..0.002 rows=1 loops=167)
+               Buffers: shared hit=387 read=123
+               ->  Limit  (cost=4.44..4.47 rows=1 width=24) (actual time=0.002..0.002 rows=1 loops=167)
+                     Buffers: shared hit=387 read=123
+                     ->  Incremental Sort  (cost=4.44..4.49 rows=2 width=24) (actual time=0.002..0.002 rows=1 loops=167)
+                           Sort Key: l.created_at DESC, l.lead_id
+                           Presorted Key: l.created_at
+                           Full-sort Groups: 167  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+                           Buffers: shared hit=387 read=123
+                           ->  Index Only Scan using lead_customer_created_idx on lead l  (cost=0.41..4.43 rows=1 width=24) (actual time=0.002..0.002 rows=2 loops=167)
+                                 Index Cond: ((customer_id = o.customer_id) AND (created_at < o.ordered_at))
+                                 Heap Fetches: 0
+                                 Buffers: shared hit=381 read=123
+ Planning:
+   Buffers: shared hit=279
+ Planning Time: 0.315 ms
+ Execution Time: 0.462 ms
+(27 rows)
+

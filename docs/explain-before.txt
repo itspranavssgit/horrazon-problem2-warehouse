@@ -1,0 +1,49 @@
+                                                                                             QUERY PLAN                                                                                              
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join  (cost=0.29..5113.91 rows=5 width=8) (actual time=1.576..4.902 rows=5 loops=1)
+   Buffers: shared hit=1288
+   ->  Index Scan using lead_source_legacy_id_key on lead l  (cost=0.29..8.38 rows=5 width=24) (actual time=0.002..0.003 rows=5 loops=1)
+         Index Cond: (source_legacy_id <= 5)
+         Buffers: shared hit=3
+   ->  Limit  (cost=0.00..1021.09 rows=1 width=1) (actual time=0.980..0.980 rows=0 loops=5)
+         Buffers: shared hit=1285
+         ->  Seq Scan on orders o  (cost=0.00..1021.09 rows=1 width=1) (actual time=0.979..0.979 rows=0 loops=5)
+               Filter: ((ordered_at >= l.created_at) AND (status <> ALL ('{cancelled,returned}'::text[])) AND (customer_id = l.customer_id) AND (ordered_at < (l.created_at + '14 days'::interval)))
+               Rows Removed by Filter: 24892
+               Buffers: shared hit=1285
+ Planning:
+   Buffers: shared hit=357
+ Planning Time: 0.335 ms
+ Execution Time: 4.915 ms
+(15 rows)
+
+                                                                    QUERY PLAN                                                                    
+--------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join  (cost=1218.31..190035.61 rows=157 width=17) (actual time=1.679..240.803 rows=167 loops=1)
+   Buffers: shared hit=78166
+   ->  Index Scan using orders_source_legacy_id_key on orders o  (cost=0.29..12.04 rows=157 width=25) (actual time=0.003..0.022 rows=167 loops=1)
+         Index Cond: (source_legacy_id <= 250)
+         Buffers: shared hit=4
+   ->  Memoize  (cost=1218.02..1218.04 rows=1 width=8) (actual time=1.442..1.442 rows=1 loops=167)
+         Cache Key: o.customer_id, o.ordered_at
+         Cache Mode: binary
+         Hits: 0  Misses: 167  Evictions: 0  Overflows: 0  Memory Usage: 20kB
+         Buffers: shared hit=78162
+         ->  Subquery Scan on a  (cost=1218.01..1218.03 rows=1 width=8) (actual time=1.441..1.441 rows=1 loops=167)
+               Buffers: shared hit=78162
+               ->  Limit  (cost=1218.01..1218.02 rows=1 width=24) (actual time=1.441..1.441 rows=1 loops=167)
+                     Buffers: shared hit=78162
+                     ->  Sort  (cost=1218.01..1218.02 rows=1 width=24) (actual time=1.441..1.441 rows=1 loops=167)
+                           Sort Key: l.created_at DESC, l.lead_id
+                           Sort Method: quicksort  Memory: 25kB
+                           Buffers: shared hit=78162
+                           ->  Seq Scan on lead l  (cost=0.00..1218.00 rows=1 width=24) (actual time=0.014..1.440 rows=3 loops=167)
+                                 Filter: ((created_at < o.ordered_at) AND (customer_id = o.customer_id))
+                                 Rows Removed by Filter: 49997
+                                 Buffers: shared hit=78156
+ Planning:
+   Buffers: shared hit=231
+ Planning Time: 0.265 ms
+ Execution Time: 240.828 ms
+(26 rows)
+
